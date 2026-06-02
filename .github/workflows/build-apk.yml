@@ -1,0 +1,100 @@
+name: Build APK - Express Consumo OC
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.10 estável para Buildozer
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar dependências do sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git zip unzip openjdk-17-jdk python3-pip python3-setuptools python3-wheel \
+            autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev \
+            libtinfo5 cmake libffi-dev libssl-dev automake build-essential ccache \
+            gettext libltdl-dev liblzma-dev lld patchelf
+
+      - name: Instalar Buildozer e python-for-android estáveis
+        run: |
+          python -m pip install --upgrade "pip<25"
+          python -m pip install "setuptools<70" "wheel<0.43" "cython==0.29.36" "virtualenv<20.27"
+          python -m pip install "buildozer==1.5.0"
+          # Ponto crítico: não usar python-for-android mais novo, pois ele tenta compilar Python 3.14
+          # e quebra no Android NDK com erro preadv/pwritev.
+          python -m pip install --force-reinstall "python-for-android==2024.01.21"
+          python --version
+          pip --version
+          buildozer --version
+          python - <<'PY'
+          import pythonforandroid, sys
+          print('python-for-android importado com sucesso:', pythonforandroid.__file__)
+          print('Python host:', sys.version)
+          PY
+
+      - name: Conferir arquivos do projeto
+        run: |
+          pwd
+          ls -la
+          echo "--- buildozer.spec ---"
+          sed -n '1,240p' buildozer.spec
+          echo "--- requirements.txt ---"
+          cat requirements.txt
+          python -m py_compile main.py analitico_consumo.py conferencia_oc.py teste_local.py
+
+      - name: Limpar cache antigo do Buildozer
+        run: |
+          rm -rf .buildozer bin ~/.buildozer/android/platform/android-ndk-r28c ~/.buildozer/android/platform/build-* ~/.buildozer/android/packages
+
+      - name: Compilar APK debug com log completo
+        run: |
+          set -o pipefail
+          buildozer android clean || true
+          buildozer -v android debug 2>&1 | tee buildozer_full.log
+
+      - name: Mostrar trecho útil do log se falhar
+        if: failure()
+        run: |
+          echo "===== PROCURANDO ERROS REAIS ====="
+          grep -nEi "error:|failed|exception|traceback|command failed|No such file|not found|Could not|fatal:" buildozer_full.log | tail -n 120 || true
+          echo "===== ÚLTIMAS 800 LINHAS DO LOG ====="
+          tail -n 800 buildozer_full.log || true
+          echo "===== LOGS INTERNOS BUILDOZER ====="
+          find .buildozer -type f \( -name "*.log" -o -name "build.log" \) -print -exec tail -n 300 {} \; || true
+
+      - name: Enviar APK como artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Express-Consumo-OC-APK
+          path: bin/*.apk
+          if-no-files-found: error
+
+      - name: Enviar logs do build
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            buildozer_full.log
+            .buildozer/**/*.log
+          if-no-files-found: ignore

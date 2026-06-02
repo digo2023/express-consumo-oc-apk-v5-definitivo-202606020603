@@ -1,0 +1,7 @@
+kivy==2.3.0
+plyer
+pyjnius
+android
+pypdf==4.3.1
+openpyxl==3.1.5
+fpdf==1.7.2

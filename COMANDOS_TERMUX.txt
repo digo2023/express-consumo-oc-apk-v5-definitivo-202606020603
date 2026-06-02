@@ -1,0 +1,25 @@
+cd /storage/emulated/0/Download
+
+rm -rf express_consumo_oc_apk_v5_buildfix_definitivo_by_maicon
+
+unzip -o express_consumo_oc_apk_v5_buildfix_definitivo_by_maicon.zip -d express_consumo_oc_apk_v5_buildfix_definitivo_by_maicon
+
+cd /storage/emulated/0/Download/express_consumo_oc_apk_v5_buildfix_definitivo_by_maicon
+
+pwd
+ls -la
+
+git config --global --add safe.directory /storage/emulated/0/Download/express_consumo_oc_apk_v5_buildfix_definitivo_by_maicon
+
+git init
+git branch -M main
+
+git config --global user.name "Maicon Rodrigo Pimentel"
+git config --global user.email "digomaicon2023@gmail.com"
+
+git add .
+git commit -m "App Express Consumo OC V5 build fix definitivo By Maicon"
+
+REPO="express-consumo-oc-apk-v5-definitivo-$(date +%Y%m%d%H%M)"
+
+gh repo create "$REPO" --public --source=. --remote=origin --push
